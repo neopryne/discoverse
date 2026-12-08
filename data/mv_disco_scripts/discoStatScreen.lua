@@ -14,6 +14,7 @@ local mTraitBoxes = {}
 local mGuiMode = 0 -- 1=stats, 2= crew, 0= normal
 local COLOR_WHITE = Graphics.GL_Color(1, 1, 1, 1)
 
+--TODO librarify the cursor code for making text boxes flip position near the edges of the screen, and add that here.
 ---------------------------------------UI------------------------------------------------
 ---Open issues: no sound
 local function NOOP() end
@@ -64,12 +65,12 @@ local function eitherScreenVisibility()
     return statScreenVisibility() or crewScreenVisibility()
 end
 
-
+local shipIcon = ""
 local mDefaultShipIcon = Hyperspace.Resources:CreateImagePrimitiveString("map/map_icon_ship.png", 0, 0, 0, Graphics.GL_Color(1, 1, 1, 1), 1, false)
 --local mDefaultShipIcon = Hyperspace.Resources:CreateImagePrimitiveString("d6_6.png", 0, 0, 0, Graphics.GL_Color(1, 1, 1, 1), 1, false)
 local function traitBoxRender(textBox)
     if textBox.statSource then
-        textBox.text = "       "..(math.floor(textBox.statSource.stat*100)/100) --two decimal places
+        textBox.setText("       "..(math.floor(textBox.statSource.stat*100)/100)) --two decimal places
         if lwui.mHoveredObject == textBox then
             textBox.textColor = textBox.skillCategory.color
         else
@@ -115,7 +116,7 @@ for _,category in ipairs(dvsd.TRAIT_CATEGORIES) do
     local currentRow = lwui.buildHorizontalContainer(0, 0, 1, imageHeight + (textHeight * 2), statScreenVisibility, NOOP, {}, true, false, 15)
     local rowTitleText = lwui.buildFixedTextBox(0, 0, imageWidth, imageWidth,
         statScreenVisibility, NOOP, 30)
-    rowTitleText.text = category.name
+    rowTitleText.setText(category.name)
     rowTitleText.textColor = category.color
     currentRow.addObject(rowTitleText)
     for _,trait in pairs(dvsd.TRAIT_DEFINITIONS) do
@@ -125,7 +126,7 @@ for _,category in ipairs(dvsd.TRAIT_CATEGORIES) do
                 statScreenVisibility, lwui.spriteRenderFunction("attributes/"..trait.definition.internalName..".png")))
             local traitNameBox = lwui.buildFixedTextBox(0, 0, imageWidth, textHeight,
                 statScreenVisibility, NOOP, 30)
-            traitNameBox.text = trait.definition.name
+            traitNameBox.setText(trait.definition.name)
             traitNameBox.textColor = category.color
             local traitValueBox = lwui.buildFixedTextBox(0, 0, imageWidth, textHeight,
                 statScreenVisibility, traitBoxRender, 30)
@@ -161,7 +162,7 @@ local function tooltipVisibilityFunction()
 end
 
 local mTooltipWindow = lwui.buildDynamicHeightTextBox(927, 25, 120, 90, tooltipVisibilityFunction, lwui.solidRectRenderFunction(Graphics.GL_Color(.1, .1, .1, .9)), 11)
-mTooltipWindow.text = "oh yeah baby this rendered some text and it's really big yo dode"
+mTooltipWindow.setText("oh yeah baby this rendered some text and it's really big yo dode")
 lwui.addTopLevelObject(mTooltipWindow, "MOUSE_CONTROL_PRE")
 
 local cursorOffsetX = 16
@@ -178,9 +179,9 @@ lwl.safe_script.on_internal_event("disco_stat_hover_logic", Defines.InternalEven
             mTooltipWindow.y = mousePos.y + cursorOffsetY
             local crewId = statSource.crewId
             if crewId then
-                mTooltipWindow.text = "From: "..lwl.getCrewById(statSource.crewId):GetLongName()
+                mTooltipWindow.setText("From: "..lwl.getCrewById(statSource.crewId):GetLongName())
             else
-                mTooltipWindow.text = "From: Your ship"
+                mTooltipWindow.setText("From: Your ship")
             end
         end
     else
@@ -205,7 +206,20 @@ local function statScreenButtonIndex()
         return 2
     end
 end
-local statScreenButton = lwui.buildButton(1218, 625, 30, 30, --disco icon?
+local statScreenButton = lwui.buildButton(1218, 625, 30, 30, --disco icon?  
     inGame, lwui.dynamicSpriteRenderFunction(statScreenButtonIcons, statScreenButtonIndex), statScreenToggle, NOOP)
 --lwui.addTopLevelObject(switchScreenButton, MAIN_LAYER)
 lwui.addTopLevelObject(statScreenButton, MAIN_LAYER)
+
+--move higher to avoid conflict with ARS+ challenges soulreaper button.
+script.on_internal_event(Defines.InternalEvents.JUMP_ARRIVE, function(shipManager)
+    for player_weap in vter(Hyperspace.ships(0):GetWeaponList()) do
+        if player_weap.blueprint.name:find("SOULREAPER") ~= nil then
+            statScreenButton.y = 575
+        end
+    end
+end)
+
+
+--TODO add toggle for f22 dash sounds.
+--hmm it would be nice to have a self-generating config...
